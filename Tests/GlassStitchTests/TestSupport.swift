@@ -107,7 +107,7 @@ enum TestImages {
         ) else {
             fatalError("Unable to create test screenshot context")
         }
-        let width = CGFloat(document.width)
+        let width = document.width
         // CoreGraphics bitmap contexts use a bottom-left origin.
         context.setFillColor(CGColor(red: 0.94, green: 0.95, blue: 0.98, alpha: 1))
         context.fill(CGRect(x: 0, y: totalHeight - topBar, width: width, height: topBar))
