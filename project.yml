@@ -1,0 +1,71 @@
+name: GlassStitch
+
+options:
+  bundleIdPrefix: app.glassstitch
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  GlassStitch:
+    type: application
+    platform: iOS
+    sources:
+      - path: GlassStitch
+        excludes:
+          - "Resources/Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.glassstitch.ios
+        PRODUCT_NAME: GlassStitch
+        INFOPLIST_FILE: GlassStitch/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: ""
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        ENABLE_PREVIEWS: YES
+
+  GlassStitchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/GlassStitchTests
+    dependencies:
+      - target: GlassStitch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.glassstitch.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  GlassStitch:
+    build:
+      targets:
+        GlassStitch: all
+        GlassStitchTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - GlassStitchTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

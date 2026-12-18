@@ -1,0 +1,140 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glassstitch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test and package unsigned IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Show Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list devices available | head -40
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          mkdir -p build
+          xcodegen generate
+
+      - name: Run unit tests on iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project GlassStitch.xcodeproj \
+            -scheme GlassStitch \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -derivedDataPath build/DerivedData \
+            -parallel-testing-enabled NO \
+            | tee build/test.log
+
+      - name: Build Release for iphoneos without code signing
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project GlassStitch.xcodeproj \
+            -scheme GlassStitch \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build/release.log
+
+      - name: Package Payload into an unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/GlassStitch.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/GlassStitch"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP_PATH/Info.plist"
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/GlassStitch.app
+          (cd build && zip -qry GlassStitch-unsigned.ipa Payload)
+          HASH="$(shasum -a 256 build/GlassStitch-unsigned.ipa | awk '{print $1}')"
+          printf '%s  GlassStitch-unsigned.ipa\n' "$HASH" > build/GlassStitch-unsigned.ipa.sha256
+          ls -lh build/GlassStitch-unsigned.ipa
+          cat build/GlassStitch-unsigned.ipa.sha256
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GlassStitch-unsigned-ipa
+          path: |
+            build/GlassStitch-unsigned.ipa
+            build/GlassStitch-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: GlassStitch-build-logs
+          path: |
+            build/test.log
+            build/release.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged IPA
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: GlassStitch-unsigned-ipa
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          NOTES="GlassStitch ${TAG} 未签名 IPA。适用于 SideStore 重签名或 LiveContainer 导入安装，不启用 JIT。要求 iOS 26.0 或更高版本；安装前需自行配置签名。请用同目录的 SHA-256 文件校验下载完整性。"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/GlassStitch-unsigned.ipa dist/GlassStitch-unsigned.ipa.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" \
+              dist/GlassStitch-unsigned.ipa \
+              dist/GlassStitch-unsigned.ipa.sha256 \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "GlassStitch ${TAG}" \
+              --notes "$NOTES"
+          fi
