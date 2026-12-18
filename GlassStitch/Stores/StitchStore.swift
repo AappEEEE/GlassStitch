@@ -107,7 +107,7 @@ final class StitchStore: ObservableObject {
             showToast("这张剪贴板图片已经添加过了", style: .info)
             return
         }
-        let images = board.images
+        let images = board.images ?? []
         guard !images.isEmpty else {
             showToast("剪贴板里没有可读取的图片", style: .error)
             return
