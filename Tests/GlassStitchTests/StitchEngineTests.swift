@@ -34,7 +34,7 @@ final class StitchEngineTests: XCTestCase {
         let rendered = StitchEngine.render(plan: plan, loader: { _ in frame }, maxPixels: 50_000_000)
         XCTAssertNotNil(rendered)
         if let rendered {
-            TestImages.assertPixelsEqual(rendered, document)
+            TestImages.assertPixelsEqual(rendered, frame)
         }
     }
 
@@ -180,10 +180,12 @@ final class StitchEngineTests: XCTestCase {
 
     func testOversizedCropIsRejected() {
         let document = makeDocument()
-        let frame = TestImages.frame(from: document, start: 0)
+        // A very short screenshot: even the clamped 60% maximum leaves fewer
+        // than the 32 rows required for a meaningful result.
+        let frame = TestImages.frame(from: document, start: 0, height: 50)
         let plan = StitchEngine.plan(
             imageCount: 1,
-            crop: CropInsets(top: frameHeight - 20, bottom: 0)
+            crop: CropInsets(top: 40, bottom: 0)
         ) { _ in frame }
 
         XCTAssertFalse(plan.isExportable)
@@ -227,9 +229,14 @@ final class StitchEngineTests: XCTestCase {
         }
         XCTAssertFalse(plan.isExportable)
         XCTAssertEqual(plan.pairs.count, 2)
-        XCTAssertEqual(plan.pairs[0].status, .aligned)
-        XCTAssertEqual(plan.pairs[1].status, .invalid)
-        XCTAssertTrue(plan.usedIndices.contains(1))
-        XCTAssertEqual(plan.totalHeight, frameHeight + shifts[0])
+        XCTAssertEqual(plan.pairs[0].status, .invalid)
+        XCTAssertEqual(plan.pairs[1].status, .aligned)
+        XCTAssertEqual(plan.pairs[1].baseIndex, 0)
+        XCTAssertEqual(plan.pairs[1].currentIndex, 2)
+        XCTAssertEqual(plan.usedIndices, [0, 2])
+        // Frame 2 starts 170 + 180 rows below frame 0, so it still overlaps the
+        // last valid frame even though the middle decode failed.
+        XCTAssertEqual(plan.steps.map(\.shift), [shifts[0] + shifts[1]])
+        XCTAssertEqual(plan.totalHeight, frameHeight + shifts[0] + shifts[1])
     }
 }

@@ -367,8 +367,8 @@ enum StitchEngine {
         let structB_C = nextCoarse.structureMap()
         var coarseCosts = [Double](repeating: .infinity, count: maxShiftC + 1)
         for shift in 0...maxShiftC {
-            let fullShift = Int((Double(shift) * Double(fullHeight) / Double(hC)).rounded())
-            if let value = cost(base: structA_C, next: structB_C, shift: fullShift, retain: retain) {
+            // Stage costs must stay in the coordinate space of the rasters being compared.
+            if let value = cost(base: structA_C, next: structB_C, shift: shift, retain: retain) {
                 coarseCosts[shift] = value
             }
         }
@@ -398,8 +398,7 @@ enum StitchEngine {
             let upper = min(maxShiftM, center + radiusM)
             guard lower <= upper else { continue }
             for shift in lower...upper {
-                let fullShift = Int((Double(shift) * Double(fullHeight) / Double(hM)).rounded())
-                if let value = cost(base: structA_M, next: structB_M, shift: fullShift, retain: retain) {
+                if let value = cost(base: structA_M, next: structB_M, shift: shift, retain: retain) {
                     refinedMedium.append((shift, value))
                 }
             }
@@ -433,7 +432,9 @@ enum StitchEngine {
         if fullCandidates.count > 1 {
             margin = fullCandidates[1].cost - best.cost
         } else {
-            margin = max(config.marginForFullConfidence, config.minimumMargin)
+            // A single distinct valley is unambiguous, but still has to clear the
+            // caller's minimum-margin policy (which tests and presets may tighten).
+            margin = config.marginForFullConfidence
         }
         let residual = best.cost
         let overlap = fullHeight - best.shift
