@@ -49,8 +49,8 @@ final class ZoomContainerView: UIView, UIScrollViewDelegate {
         super.init(frame: .zero)
         backgroundColor = .clear
         scrollView.delegate = self
-        scrollView.minimumZoomLevel = 1
-        scrollView.maximumZoomLevel = 8
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 8
         scrollView.bouncesZoom = true
         scrollView.showsVerticalScrollIndicator = true
         scrollView.showsHorizontalScrollIndicator = false
