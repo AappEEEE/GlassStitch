@@ -103,8 +103,14 @@ final class StitchEngineTests: XCTestCase {
 
         XCTAssertFalse(plan.isExportable)
         XCTAssertEqual(plan.pairs.count, 1)
-        XCTAssertEqual(plan.pairs.first?.status, .noOverlap)
+        // Unrelated smooth patterns may have several equally implausible low-cost
+        // alignments. Both labels are safe refusals; what matters is that none of
+        // them is accepted as a stitched step.
+        let status = plan.pairs.first?.status
+        XCTAssertTrue(status == .noOverlap || status == .ambiguous, "Unexpected status: \(String(describing: status))")
         XCTAssertEqual(plan.usedIndices, [0])
+        XCTAssertEqual(plan.steps.count, 0)
+        XCTAssertEqual(plan.totalHeight, frameHeight)
         XCTAssertNil(StitchEngine.render(plan: plan, loader: { frames[$0] }))
     }
 

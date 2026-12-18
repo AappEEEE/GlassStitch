@@ -303,7 +303,10 @@ enum StitchEngine {
                 continue
             }
 
-            let looksAmbiguous = match.residual <= config.maxResidual * 1.8
+            // "Ambiguous" means a visually plausible match exists but several
+            // positions are almost equally good. If even the best residual is
+            // outside the accepted quality bound, this is simply unrelated content.
+            let looksAmbiguous = match.residual <= config.maxResidual
                 && match.margin < config.minimumMargin
             if looksAmbiguous {
                 pairs.append(PairAlignment(
